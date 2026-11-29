@@ -26,7 +26,7 @@ See [Native Backtalk scripts](NATIVE-SCRIPTS.md) for the daily catalog, sorted n
 
 ### Native scripts with matching features
 
-- [Dialect keypad](https://github.com/aaron-gh/backtalk-scripts/blob/master/dialect-keypad.js) supports lift to activate and configurable long presses. Share the script link to Backtalk to install it.
+- Dialect keypad supports lift to activate and configurable long presses. Use the verified install link in the [native script catalog](NATIVE-SCRIPTS.md).
 
 ### Ported from Justin Harris's scripts
 
