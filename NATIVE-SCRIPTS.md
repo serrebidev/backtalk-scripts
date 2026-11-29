@@ -12,7 +12,7 @@ Share a script link to Backtalk to import it.
 ## SandFly feature-parity checks
 
 The updater checks both versions against the files used in the feature review.
-Upstream changes require a fresh feature comparison before the native script can be listed.
+Muse compares upstream changes before the updater lists a new native version or publishes a revised port.
 
 - `dialect-keypad.js` — Feature match verified
 - `whatsapp-messages.js` — Feature gap verified
