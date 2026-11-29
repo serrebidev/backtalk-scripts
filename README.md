@@ -50,6 +50,12 @@ From [magiyastraha-tech/sandfly-scripts](https://github.com/magiyastraha-tech/sa
 | [YMusic: title and time](ymusic-video-rows.js) | YMusic | Video rows say only the title and time; channel, views and date are in the Actions menu, with the More button. Focus goes to the New section when the app or the Subscriptions tab opens. Works with YMusic in English or Russian. |
 | [Translator](translator.js) | All apps | From the Backtalk menu, translates the text in focus into any language: favorite languages, or all languages with search. The translation goes back into the edit field, to the clipboard, or into a window. The text is sent to Google Translate. |
 
+### Ported from shpak's scripts
+
+From [shpak1704/sandfly-scripts](https://github.com/shpak1704/sandfly-scripts), under the Apache License 2.0.
+
+- [EasyWay board numbers and map](easyway-bort.js) adds the vehicle number to the route and moves the next vehicle's arrival time to the arrival swipe stop. It skips map markers and can hide the map. It recognizes the Ukrainian EasyWay interface.
+
 ## Not ported yet
 
 These need things Backtalk's script API doesn't have yet: touching the screen, recognizing text in a screenshot, keys without the Backtalk key (such as plain Ctrl+N or the arrow keys), changing the media volume, or finding items by whether they scroll, can be long-pressed or are headings. They will be ported when Backtalk can do them, so that no port does less than its original.
@@ -63,6 +69,11 @@ These need things Backtalk's script API doesn't have yet: touching the screen, r
 | YouTube video actions | Aaron Hewitt | YouTube's desktop keys (K, J, L, M and the rest), the media volume, and rules that find rows by whether they scroll. |
 | Tele2 account summary | WAM Agents | Recognizing text, for the gigabytes left. |
 | Nekogram message actions | WAM Agents | Touching the screen, to record a voice message. |
+| WhatsApp messages 3.6 update | Aaron Hewitt | A touch fallback to open the chat profile when the accessibility click fails. The 3.5 port is available above. |
+| Translator 2.5 update | WAM Agents | Searching all windows for an edit field and typing text when Android rejects the set-text action. The 2.2 port is available above. |
+| Keyhub keys | Aaron Hewitt | Passing every key through to the app. |
+
+Other SandFly sources found on GitHub include [jaxcze/sandfly-scripts](https://github.com/jaxcze/sandfly-scripts), [silak-blindzone/sandfly-scripts](https://github.com/silak-blindzone/sandfly-scripts), and [MHS-Softwares/Scripts-MHS-para-Sandfly](https://github.com/MHS-Softwares/Scripts-MHS-para-Sandfly). They contain SandFly Lua scripts.
 
 ## Credits
 
