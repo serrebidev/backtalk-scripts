@@ -26,6 +26,8 @@ See [Native Backtalk scripts](NATIVE-SCRIPTS.md) for the daily catalog, sorted n
 
 The daily updater asks Muse to compare changed Dialect, WhatsApp, and YouTube sources. An independent review and JavaScript syntax checks gate proposed fixes. Changes that pass are committed and released automatically.
 
+The catalog also tracks additions and updates to script files in the known SandFly sources, including MHS. These entries are upstream references for future ports.
+
 ### Native scripts with matching features
 
 - Dialect keypad supports lift to activate and configurable long presses. Use the verified install link in the [native script catalog](NATIVE-SCRIPTS.md).
@@ -82,7 +84,26 @@ These need things Backtalk's script API doesn't have yet: touching the screen, r
 | Translator 2.5 update | WAM Agents | Searching all windows for an edit field and typing text when Android rejects the set-text action. The 2.2 port is available above. |
 | Keyhub keys | Aaron Hewitt | Passing every key through to the app. |
 
-Other SandFly sources found on GitHub include [jaxcze/sandfly-scripts](https://github.com/jaxcze/sandfly-scripts), [silak-blindzone/sandfly-scripts](https://github.com/silak-blindzone/sandfly-scripts), and [MHS-Softwares/Scripts-MHS-para-Sandfly](https://github.com/MHS-Softwares/Scripts-MHS-para-Sandfly). They contain SandFly Lua scripts.
+### MHS scripts in English
+
+[Michel Henrique's MHS scripts](https://github.com/MHS-Softwares/Scripts-MHS-para-Sandfly) are Brazilian Portuguese SandFly scripts under the Apache License 2.0. The English descriptions below cover the ten published scripts and the features a full Backtalk port would need.
+
+- **AquaMail** reads sender, subject, time and attachments as one item. It adds selection, archive, delete, and reply actions, keeps focus on the selected message, and can switch to the Actions reading control when a message opens. A full port needs touch fallbacks and a way to switch the active reading control.
+- **Automatic Clicks** creates, saves and runs named sequences of button presses and long presses. Steps can ignore numbers in changing labels. A full port needs the original touch fallback and temporary speech muting.
+- **Describe with AI** sends a screenshot of the focused item or the whole screen to Be My Eyes or Seeing AI. A full port needs access to the screenshot image for cropping and sharing directly to the selected app.
+- **Google Messages** adds conversation actions and lets users select multiple conversations or individual messages while keeping focus on the selected item. It recognizes English and Brazilian Portuguese app labels. The existing [Google Messages port](google-messages-actions.js) covers conversation actions. MHS also uses touch and timed long-press fallbacks when accessibility actions fail.
+- **Instagram** groups controls into Actions menus and adds navigation for reels, stories, feed posts, Explore, profiles, notifications and Direct messages. A full port needs touch swipes and access to screen-reader commands.
+- **Record and Share** records stereo audio and opens Android's share sheet when recording stops. A full port needs microphone recording and audio-file sharing.
+- **WhatsApp Messages** adds voice recording commands, playback speed and seeking, focus that follows voice playback, video and album actions, document opening, link copying, and navigation to replies and unread messages. A full port needs features including touch fallbacks and keeping the screen awake during voice playback.
+- **WhatsApp Speakerphone** uses the proximity sensor to switch between speaker and earpiece during a call and respects wired and Bluetooth headsets. A full port needs proximity sensor and call audio state access.
+- **YouTube** adds Actions menus for video rows and player controls in YouTube and Morphe, including fullscreen comments and expanded descriptions. A full port needs the underlying SandFly script's desktop shortcuts and media-volume controls.
+- **Zello** turns a double tap on the push-to-talk button into a physical tap that Zello accepts. A full port needs touch gesture injection.
+
+### Other upstream sources
+
+- SandFly Lua collections from [jaxcze](https://github.com/jaxcze/sandfly-scripts) and [silak-blindzone](https://github.com/silak-blindzone/sandfly-scripts).
+- [Ruslan Gyulmagomedov's SandFly repository](https://github.com/ruslan-gyulmagomedov/sandfly-scripts) was empty when checked.
+- [Kalahami's native Backtalk scripts](https://github.com/kalahami/backtalk-scripts) include TeamTalk Plus helper and Notification Filter. Both are in the [native catalog](NATIVE-SCRIPTS.md).
 
 ## Credits
 

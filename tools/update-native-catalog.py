@@ -14,6 +14,16 @@ REPOSITORIES = {
     "aaron-gh/backtalk-scripts",
     "kalahami/backtalk-scripts",
 }
+SAND_FLY_SOURCES = (
+    "MHS-Softwares/Scripts-MHS-para-Sandfly",
+    "aaron-gh/sandfly-scripts",
+    "jaxcze/sandfly-scripts",
+    "jharris171185/sandfly-scripts",
+    "magiyastraha-tech/sandfly-scripts",
+    "ruslan-gyulmagomedov/sandfly-scripts",
+    "shpak1704/sandfly-scripts",
+    "silak-blindzone/sandfly-scripts",
+)
 # Blob IDs pin the files used in the feature comparisons.
 REVIEWS = {
     "dialect-keypad.js": (
@@ -122,6 +132,22 @@ def scripts(parity, reviewed):
     return sorted(rows, reverse=True)
 
 
+def sandfly_inventory():
+    for repo in SAND_FLY_SOURCES:
+        details = api(f"repos/{repo}")
+        if details["size"] == 0:
+            yield f"- [{repo}](https://github.com/{repo}) — empty repository"
+            continue
+        items = api(f"repos/{repo}/contents")
+        files = sorted(
+            (item["path"], item["sha"])
+            for item in items
+            if item["type"] == "file" and item["name"].endswith((".lua", ".zip"))
+        )
+        digest = sha256(json.dumps(files).encode("utf-8")).hexdigest()[:12]
+        yield f"- [{repo}](https://github.com/{repo}) — {len(files)} script files or archives, snapshot `{digest}`"
+
+
 def main():
     reviewed = reviewed_versions()
     parity = parity_status(reviewed)
@@ -129,6 +155,7 @@ def main():
         "# Native Backtalk scripts",
         "",
         "Public GitHub scripts, newest file commit first. Dates are UTC.",
+        "Includes [Backtalk’s default source](https://github.com/trypsynth/backtalk-scripts).",
         "Share a script link to Backtalk to import it.",
         "",
     ]
@@ -148,6 +175,14 @@ def main():
     ]
     for name, status in parity.items():
         lines.append(f"- `{name}` — {status}")
+    lines += [
+        "",
+        "## Tracked SandFly sources",
+        "",
+        "A snapshot changes when a root-level Lua script or ZIP archive is added, removed, or updated.",
+        "",
+        *sandfly_inventory(),
+    ]
     catalog = Path(__file__).resolve().parents[1] / "NATIVE-SCRIPTS.md"
     with catalog.open("w", encoding="utf-8", newline="\n") as output:
         output.write("\n".join(lines) + "\n")
