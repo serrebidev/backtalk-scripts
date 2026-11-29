@@ -22,6 +22,12 @@ The scripts need Backtalk build 395 or newer, on a phone or tablet. Backtalk can
 
 Before porting a SandFly script, check [Backtalk’s default script source](https://github.com/trypsynth/backtalk-scripts) and other known Backtalk sources. If a native script covers the same features and fixes as the current SandFly script, list it here with a link to its original source so users can get updates there. Keep older native versions out of the install list. If the current SandFly version still needs a missing API, keep any complete port of an earlier version available.
 
+See [Native Backtalk scripts](NATIVE-SCRIPTS.md) for the daily catalog, sorted newest first.
+
+### Native scripts with matching features
+
+- [Dialect keypad](https://github.com/aaron-gh/backtalk-scripts/blob/master/dialect-keypad.js) supports lift to activate and configurable long presses. Share the script link to Backtalk to install it.
+
 ### Ported from Justin Harris's scripts
 
 From [jharris171185/sandfly-scripts](https://github.com/jharris171185/sandfly-scripts).
@@ -38,7 +44,6 @@ From [aaron-gh/sandfly-scripts](https://github.com/aaron-gh/sandfly-scripts), un
 
 | Script | App | What it does |
 | --- | --- | --- |
-| [Dialect keypad](dialect-keypad.js) | Dialect | Keys activate when the finger lifts, and long-press after a hold time you choose. |
 | [Google Messages conversation actions](google-messages-actions.js) | Google Messages | Pin, Mark as unread, Archive, Delete, Snooze, Block and Add contact are in each conversation's Actions menu. By Surendra. |
 | [Keyboard voice typing gesture](keyboard-voice-gesture.js) | All apps | While the keyboard is open, a two-finger double tap presses the keyboard's voice typing key. By Surendra. |
 | [WhatsApp messages (3.5)](whatsapp-messages-plus.js) | WhatsApp | Each message in a chat is one item: sender, content, the message it replies to, and time. Its buttons are in its Actions menu. This is version 3.5; Backtalk's own script source has the older 1.1, so turn that one off while this one is on. |
