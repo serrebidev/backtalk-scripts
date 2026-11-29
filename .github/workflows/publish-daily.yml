@@ -31,7 +31,7 @@ jobs:
           tag="daily-${COMMIT:0:12}"
           header="Authorization: token $FORGEJO_TOKEN"
           for attempt in {1..30}; do
-            if curl --silent --show-error --fail -H "$header" "$api/commits/$COMMIT" > commit.json; then
+            if curl --silent --show-error --fail -H "$header" "$api/git/commits/$COMMIT" > commit.json; then
               break
             fi
             if [ "$attempt" -eq 30 ]; then exit 1; fi
