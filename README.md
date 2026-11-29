@@ -20,6 +20,8 @@ The scripts need Backtalk build 395 or newer, on a phone or tablet. Backtalk can
 
 ## Scripts
 
+Before porting a SandFly script, check [Backtalk’s default script source](https://github.com/trypsynth/backtalk-scripts) and other known Backtalk sources. If a native script covers the same features and fixes as the current SandFly script, list it here with a link to its original source so users can get updates there. Keep older native versions out of the install list. If the current SandFly version still needs a missing API, keep any complete port of an earlier version available.
+
 ### Ported from Justin Harris's scripts
 
 From [jharris171185/sandfly-scripts](https://github.com/jharris171185/sandfly-scripts).
@@ -66,7 +68,7 @@ These need things Backtalk's script API doesn't have yet: touching the screen, r
 | Thunderbird Keys and Actions | Justin Harris | Plain keys: Ctrl+N, Ctrl+R, Delete, Space and the arrow keys. |
 | Jump and Send | Justin Harris | The plain Up and Down arrows in Telegram, and Ctrl+Enter. |
 | OpenBubbles messages | Aaron Hewitt | Rules that find items by whether they scroll or can be long-pressed. |
-| YouTube video actions | Aaron Hewitt | YouTube's desktop keys (K, J, L, M and the rest), the media volume, and rules that find rows by whether they scroll. |
+| YouTube video actions | Aaron Hewitt | SandFly 1.8.0 adds desktop player shortcuts, media volume controls, broader row actions and Morphe support. Backtalk’s native 1.5.1 lacks these features. |
 | Tele2 account summary | WAM Agents | Recognizing text, for the gigabytes left. |
 | Nekogram message actions | WAM Agents | Touching the screen, to record a voice message. |
 | WhatsApp messages 3.6 update | Aaron Hewitt | A touch fallback to open the chat profile when the accessibility click fails. The 3.5 port is available above. |
