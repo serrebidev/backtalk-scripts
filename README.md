@@ -24,6 +24,8 @@ Before porting a SandFly script, check [Backtalk’s default script source](http
 
 See [Native Backtalk scripts](NATIVE-SCRIPTS.md) for the daily catalog, sorted newest first.
 
+The daily updater asks Muse to compare changed Dialect, WhatsApp, and YouTube sources. An independent review and JavaScript syntax checks gate proposed fixes. Changes that pass are committed and released automatically.
+
 ### Native scripts with matching features
 
 - Dialect keypad supports lift to activate and configurable long presses. Use the verified install link in the [native script catalog](NATIVE-SCRIPTS.md).

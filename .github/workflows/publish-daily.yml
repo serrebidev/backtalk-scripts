@@ -1,0 +1,50 @@
+name: Publish daily script update
+
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: Commit published by the Mac updater
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: publish-daily-${{ inputs.commit }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Publish source release on Forgejo
+        env:
+          COMMIT: ${{ inputs.commit }}
+          FORGEJO_TOKEN: ${{ secrets.FORGEJO_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          api=https://git.serrebiradio.com/api/v1/repos/serrebi/backtalk-scripts
+          tag="daily-${COMMIT:0:12}"
+          header="Authorization: token $FORGEJO_TOKEN"
+          for attempt in {1..30}; do
+            if curl --silent --show-error --fail -H "$header" "$api/commits/$COMMIT" > commit.json; then
+              break
+            fi
+            if [ "$attempt" -eq 30 ]; then exit 1; fi
+            sleep 10
+          done
+          jq -e --arg sha "$COMMIT" '.sha == $sha and (.commit.message | startswith("chore: publish daily Backtalk script updates"))' commit.json
+          status=$(curl -sS -o existing.json -w '%{http_code}' -H "$header" "$api/releases/tags/$tag")
+          case "$status" in
+            200) exit 0 ;;
+            404) ;;
+            *) exit 1 ;;
+          esac
+          jq -n --arg tag "$tag" --arg sha "$COMMIT" --arg date "$(date -u +%F)" \
+            '{tag_name:$tag,target_commitish:$sha,name:("Backtalk scripts " + $date),body:"Daily native script catalog and parity updates. See NATIVE-SCRIPTS.md for review results."}' |
+            curl --silent --show-error --fail-with-body -H "$header" -H 'Content-Type: application/json' \
+              --data-binary @- "$api/releases" | jq -e --arg tag "$tag" '.tag_name == $tag'

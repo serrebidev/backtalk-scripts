@@ -1,6 +1,7 @@
 """List native Backtalk scripts without downloading them for execution."""
 
 from datetime import datetime
+from hashlib import sha256
 import json
 from pathlib import Path
 import re
@@ -29,6 +30,8 @@ REVIEWS = {
     ),
 }
 MANIFEST = re.compile(r"\bexport\s+const\s+manifest\s*=\s*\{")
+ROOT = Path(__file__).resolve().parents[1]
+PORTS = {"whatsapp-messages.js": "whatsapp-messages-plus.js"}
 
 
 def gh(*args):
@@ -39,26 +42,53 @@ def api(endpoint):
     return json.loads(gh("api", endpoint))
 
 
-def parity_status():
+def reviewed_versions():
+    file = ROOT / "tools" / "native-reviews.json"
+    stored = json.loads(file.read_text(encoding="utf-8")) if file.exists() else {}
+    return {
+        name: (
+            repo, stored[name]["native"], stored[name]["sandfly"],
+            stored[name]["decision"], stored[name]["port_digest"],
+        ) if name in stored else (repo, native, lua, "native" if matches else "blocked", "")
+        for name, (repo, native, lua, matches) in REVIEWS.items()
+    }
+
+
+def live_versions():
     sandfly = {
         entry["name"]: entry["sha"]
         for entry in api("repos/aaron-gh/sandfly-scripts/contents")
     }
-    status = {}
-    for name, (repo, reviewed_native, reviewed_lua, matches) in REVIEWS.items():
-        native = {
+    sources = {
+        repo: {
             entry["name"]: entry["sha"]
             for entry in api(f"repos/{repo}/contents")
         }
-        lua = name.removesuffix(".js") + ".lua"
-        if native.get(name) != reviewed_native or sandfly.get(lua) != reviewed_lua:
+        for repo in sorted({value[0] for value in REVIEWS.values()})
+    }
+    return {
+        name: (repo, sources[repo].get(name), sandfly.get(name.removesuffix(".js") + ".lua"))
+        for name, (repo, *_) in REVIEWS.items()
+    }
+
+
+def parity_status(reviewed):
+    status = {}
+    for name, current in live_versions().items():
+        repo, native, lua, decision, digest = reviewed[name]
+        if current != (repo, native, lua):
             status[name] = "Review needed (upstream changed)"
+        elif decision == "port":
+            path = ROOT / PORTS.get(name, name)
+            if not path.exists() or sha256(path.read_text(encoding="utf-8").encode("utf-8")).hexdigest() != digest:
+                raise ValueError(f"Reviewed port differs from {path.name}")
+            status[name] = f"Updated port verified ([{path.name}]({path.name}))"
         else:
-            status[name] = "Feature match verified" if matches else "Feature gap verified"
+            status[name] = "Feature match verified" if decision == "native" else "Feature gap verified"
     return status
 
 
-def scripts(parity):
+def scripts(parity, reviewed):
     results = json.loads(gh(
         "search", "repos", "backtalk-scripts in:name", "--limit", "100",
         "--sort", "updated", "--json", "fullName,isFork",
@@ -74,7 +104,7 @@ def scripts(parity):
             if entry["type"] != "file" or not name.endswith(".js"):
                 continue
             if name in REVIEWS:
-                reviewed_repo, reviewed_blob, _, _ = REVIEWS[name]
+                reviewed_repo, reviewed_blob, *_ = reviewed[name]
                 if (repo != reviewed_repo or entry["sha"] != reviewed_blob
                         or parity[name] != "Feature match verified"):
                     continue
@@ -93,7 +123,8 @@ def scripts(parity):
 
 
 def main():
-    parity = parity_status()
+    reviewed = reviewed_versions()
+    parity = parity_status(reviewed)
     lines = [
         "# Native Backtalk scripts",
         "",
@@ -102,7 +133,7 @@ def main():
         "",
     ]
     listed = set()
-    for updated, repo, name, url in scripts(parity):
+    for updated, repo, name, url in scripts(parity, reviewed):
         if name in listed:
             continue
         listed.add(name)
@@ -112,7 +143,7 @@ def main():
         "## SandFly feature-parity checks",
         "",
         "The updater checks both versions against the files used in the feature review.",
-        "Upstream changes require a fresh feature comparison before the native script can be listed.",
+        "Muse compares upstream changes before the updater lists a new native version or publishes a revised port.",
         "",
     ]
     for name, status in parity.items():
