@@ -27,7 +27,7 @@ A snapshot changes when a root-level Lua script or ZIP archive is added, removed
 - [aaron-gh/sandfly-scripts](https://github.com/aaron-gh/sandfly-scripts) — 7 script files or archives, snapshot `65f56c46170b`
 - [jaxcze/sandfly-scripts](https://github.com/jaxcze/sandfly-scripts) — 10 script files or archives, snapshot `3e25376573e8`
 - [jharris171185/sandfly-scripts](https://github.com/jharris171185/sandfly-scripts) — 7 script files or archives, snapshot `e3040d5ad832`
-- [magiyastraha-tech/sandfly-scripts](https://github.com/magiyastraha-tech/sandfly-scripts) — 15 script files or archives, snapshot `c969e4a64f6e`
-- [ruslan-gyulmagomedov/sandfly-scripts](https://github.com/ruslan-gyulmagomedov/sandfly-scripts) — empty repository
+- [magiyastraha-tech/sandfly-scripts](https://github.com/magiyastraha-tech/sandfly-scripts) — 15 script files or archives, snapshot `66d7c7fd2c8a`
+- [ruslan-gyulmagomedov/sandfly-scripts](https://github.com/ruslan-gyulmagomedov/sandfly-scripts) — 1 script files or archives, snapshot `9bd60e2443ab`
 - [shpak1704/sandfly-scripts](https://github.com/shpak1704/sandfly-scripts) — 3 script files or archives, snapshot `9d5a9b5b53d2`
 - [silak-blindzone/sandfly-scripts](https://github.com/silak-blindzone/sandfly-scripts) — 12 script files or archives, snapshot `26cd639ac5a3`
