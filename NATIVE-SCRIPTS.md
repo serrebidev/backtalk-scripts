@@ -23,11 +23,11 @@ Muse compares upstream changes before the updater lists a new native version or 
 
 A snapshot changes when a root-level Lua script or ZIP archive is added, removed, or updated.
 
-- [MHS-Softwares/Scripts-MHS-para-Sandfly](https://github.com/MHS-Softwares/Scripts-MHS-para-Sandfly) — 10 script files or archives, snapshot `834b597404c6`
+- [MHS-Softwares/Scripts-MHS-para-Sandfly](https://github.com/MHS-Softwares/Scripts-MHS-para-Sandfly) — 10 script files or archives, snapshot `329904e01ca5`
 - [aaron-gh/sandfly-scripts](https://github.com/aaron-gh/sandfly-scripts) — 7 script files or archives, snapshot `65f56c46170b`
 - [jaxcze/sandfly-scripts](https://github.com/jaxcze/sandfly-scripts) — 10 script files or archives, snapshot `3e25376573e8`
 - [jharris171185/sandfly-scripts](https://github.com/jharris171185/sandfly-scripts) — 7 script files or archives, snapshot `e3040d5ad832`
-- [magiyastraha-tech/sandfly-scripts](https://github.com/magiyastraha-tech/sandfly-scripts) — 15 script files or archives, snapshot `66d7c7fd2c8a`
+- [magiyastraha-tech/sandfly-scripts](https://github.com/magiyastraha-tech/sandfly-scripts) — 15 script files or archives, snapshot `aa3afd353142`
 - [ruslan-gyulmagomedov/sandfly-scripts](https://github.com/ruslan-gyulmagomedov/sandfly-scripts) — 1 script files or archives, snapshot `9bd60e2443ab`
 - [shpak1704/sandfly-scripts](https://github.com/shpak1704/sandfly-scripts) — 3 script files or archives, snapshot `9d5a9b5b53d2`
 - [silak-blindzone/sandfly-scripts](https://github.com/silak-blindzone/sandfly-scripts) — 12 script files or archives, snapshot `26cd639ac5a3`
