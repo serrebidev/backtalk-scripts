@@ -19,6 +19,18 @@ def search(query):
     ))
 
 
+def code_search(query):
+    # Finds Backtalk scripts in repositories without "backtalk" in their name or description.
+    results = json.loads(gh(
+        "search", "code", query, "--extension", "js", "--limit", "100",
+        "--json", "repository",
+    ))
+    return [
+        {"fullName": item["repository"]["nameWithOwner"], "isFork": item["repository"]["isFork"]}
+        for item in results
+    ]
+
+
 def root_files(repo):
     try:
         return [item for item in api(f"repos/{repo}/contents") if item["type"] == "file"]
@@ -48,11 +60,12 @@ def main():
     sources = json.loads(SOURCES.read_text(encoding="utf-8"))
     known = {repo.lower() for repo in sources["native"] + sources["sandfly"]}
     known.add("serrebidev/backtalk-scripts")
-    for kind, query, check in (
-        ("sandfly", "sandfly", is_sandfly_source),
-        ("native", "backtalk", is_native_source),
+    for kind, candidates, check in (
+        ("sandfly", search("sandfly"), is_sandfly_source),
+        ("native", search("backtalk") + code_search("backtalk.speak")
+         + code_search("backtalk.screen"), is_native_source),
     ):
-        for item in search(query):
+        for item in candidates:
             repo = item["fullName"]
             if item["isFork"] or repo.lower() in known or not check(repo):
                 continue

@@ -28,7 +28,7 @@ The daily updater asks Muse to compare changed Dialect, WhatsApp, and YouTube so
 
 The catalog also tracks additions and updates to script files in the known SandFly sources, including MHS. These entries are upstream references for future ports.
 
-Every Monday, the updater searches GitHub for SandFly and Backtalk script repositories, most recently updated first. It adds new ones to [tools/sources.json](tools/sources.json), so the catalog tracks them from then on.
+Every Monday, the updater searches GitHub for SandFly and Backtalk script repositories, most recently updated first. It also searches code for Backtalk script calls, to find scripts in repositories with other names. It adds new ones to [tools/sources.json](tools/sources.json), so the catalog tracks them from then on.
 
 ### Native scripts with matching features
 
