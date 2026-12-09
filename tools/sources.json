@@ -1,0 +1,20 @@
+{
+  "native": [
+    "aaron-gh/backtalk-scripts",
+    "kalahami/backtalk-scripts",
+    "trypsynth/backtalk-scripts"
+  ],
+  "sandfly": [
+    "aaron-gh/sandfly-scripts",
+    "ilyas-mulyukov/sandfly-scripts",
+    "jaxcze/sandfly-scripts",
+    "jharris171185/sandfly-scripts",
+    "magiyastraha-tech/sandfly-scripts",
+    "MHS-Softwares/Scripts-MHS-para-Sandfly",
+    "ruslan-gyulmagomedov/sandfly-scripts",
+    "shpak1704/sandfly-scripts",
+    "silak-blindzone/sandfly-scripts",
+    "thetextsmith/sandfly-scripts",
+    "THOMASZIMMER13/sandfly-scripts-fr"
+  ]
+}

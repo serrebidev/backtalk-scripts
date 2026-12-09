@@ -9,21 +9,10 @@ import subprocess
 from urllib.parse import quote
 
 
-REPOSITORIES = {
-    "trypsynth/backtalk-scripts",
-    "aaron-gh/backtalk-scripts",
-    "kalahami/backtalk-scripts",
-}
-SAND_FLY_SOURCES = (
-    "MHS-Softwares/Scripts-MHS-para-Sandfly",
-    "aaron-gh/sandfly-scripts",
-    "jaxcze/sandfly-scripts",
-    "jharris171185/sandfly-scripts",
-    "magiyastraha-tech/sandfly-scripts",
-    "ruslan-gyulmagomedov/sandfly-scripts",
-    "shpak1704/sandfly-scripts",
-    "silak-blindzone/sandfly-scripts",
-)
+# tools/discover-sources.py adds new repositories here each week.
+_SOURCES = json.loads((Path(__file__).resolve().parent / "sources.json").read_text(encoding="utf-8"))
+REPOSITORIES = set(_SOURCES["native"])
+SAND_FLY_SOURCES = tuple(_SOURCES["sandfly"])
 # Blob IDs pin the files used in the feature comparisons.
 REVIEWS = {
     "dialect-keypad.js": (

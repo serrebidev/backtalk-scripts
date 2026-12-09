@@ -21,6 +21,10 @@ if [ -s "$pending" ]; then
   fi
 fi
 
+if [ "$(date +%u)" = 1 ]; then
+  # Weekly source discovery. A failed search must not block the daily update.
+  /usr/bin/python3 tools/discover-sources.py || echo "Source discovery failed. Retrying next Monday." >&2
+fi
 /usr/bin/python3 tools/review-native-changes.py
 /usr/bin/python3 tools/update-native-catalog.py
 if grep -q 'Review needed (upstream changed)' NATIVE-SCRIPTS.md; then
@@ -31,7 +35,7 @@ fi
 for script in ./*.js; do
   node --input-type=module --check < "$script"
 done
-git add -- NATIVE-SCRIPTS.md '*.js'
+git add -- NATIVE-SCRIPTS.md tools/sources.json '*.js'
 if [ -f tools/native-reviews.json ]; then
   git add -- tools/native-reviews.json
 fi
