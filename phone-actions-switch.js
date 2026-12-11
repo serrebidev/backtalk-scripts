@@ -15,7 +15,7 @@
 export const manifest = {
   id: 'phone-actions-switch',
   name: 'Phone Actions and Switch',
-  version: '1.1.1',
+  version: '1.1.2',
   author: 'Justin Harris',
   description: 'iOS-style actions for the Google Phone call log and the Contacts list: swipe right or left moves entry to entry, swipe down or up cycles actions, double-tap calls or runs the selected action. A three-finger swipe left or right switches between Recents and Contacts. Ported from SandFly',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -33,6 +33,15 @@ export const manifest = {
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A press can return false, or throw at once if the item is gone. Both are just failure.
+const attempt = async (fn) => {
+  try {
+    return await fn();
+  } catch (error) {
+    return false;
+  }
+};
+const press = (node) => attempt(() => node.click());
 const later = (promise) => promise.catch((error) => console.error(String(error)));
 const waitFor = async (query, timeout = 5000, interval = 250) => {
   const end = Date.now() + timeout;
@@ -62,10 +71,16 @@ const byPos = (items) =>
 // ---------------------------------------------------------------- selection
 
 let selKey = null;
+// The entry itself, not just its key: two contacts can have the same name, and two
+// call log entries the same text, so a key alone can fire a pick on the wrong entry.
+// Only equals is ever called on it, so it cannot go stale; at worst, once Backtalk
+// has forgotten it, a fresh snapshot no longer equals it and the pick is dropped.
+let selNode = null;
 let selIdx = null;
 let selLabels = null;
 const clearSelection = () => {
   selKey = null;
+  selNode = null;
   selIdx = null;
   selLabels = null;
 };
@@ -115,29 +130,27 @@ const runCardPick = async (card, pick) => {
   const key = cardKey(card);
   if (pick === 'Call') {
     const btn = cardChildByDesc(card, 'call ');
-    if (btn) btn.click();
-    else backtalk.speak('No call button');
+    if (!btn) backtalk.speak('No call button');
+    else if (!(await press(btn))) backtalk.speak('Could not call');
     return;
   }
   if (pick === 'Quick contact') {
     const av = cardChildByDesc(card, 'Quick contact for');
-    if (av) av.click();
-    else backtalk.speak('No quick contact');
+    if (!av) backtalk.speak('No quick contact');
+    else if (!(await press(av))) backtalk.speak('Action did not run');
     return;
   }
   // Everything else is in the expanded area: expand if needed, then press the real button.
   if (cardButtons(card).length === 0) {
-    try {
-      await card.perform(EXPAND_LABEL);
-    } catch (error) {
-      // not expandable
-    }
+    await attempt(() => card.perform(EXPAND_LABEL)); // may not be expandable; the buttons say
     await sleep(450);
   }
-  const fresh = findCards().find((c) => cardKey(c) === key) || card;
+  // The same card again, by identity first: another entry can have the same text.
+  const cards = findCards();
+  const fresh = cards.find((c) => c.equals(card)) || cards.find((c) => cardKey(c) === key) || card;
   const btn = cardButtons(fresh).find((b) => b.text === pick);
-  if (btn) btn.click();
-  else backtalk.speak('Not on this entry');
+  if (!btn) backtalk.speak('Not on this entry');
+  else if (!(await press(btn))) backtalk.speak('Action did not run');
 };
 
 // ---------------------------------------------------------------- Contacts
@@ -208,7 +221,10 @@ const VERB_IDS = {
 };
 
 const runContactPick = async (row, pick) => {
-  row.click();
+  if (!(await press(row))) {
+    backtalk.speak('Contact did not open');
+    return;
+  }
   if (!(await waitFor({ id: VERB_CALL_ID }, 2500))) {
     backtalk.speak('Contact did not open');
     return;
@@ -216,8 +232,8 @@ const runContactPick = async (row, pick) => {
   if (pick === 'Open card') return;
   if (pick === 'Edit contact') {
     const edit = backtalk.screen.find({ id: 'com.google.android.contacts:id/menu_insert_or_edit' });
-    if (edit) edit.click();
-    else backtalk.speak('Not available');
+    if (!edit) backtalk.speak('Not available');
+    else if (!(await press(edit))) backtalk.speak('Action did not run');
     return;
   }
   const box = backtalk.screen.find({ id: VERB_IDS[pick] });
@@ -230,7 +246,7 @@ const runContactPick = async (row, pick) => {
     backtalk.speak('No email for this contact');
     return;
   }
-  btn.click();
+  if (!(await press(btn))) backtalk.speak('Action did not run');
 };
 
 // ---------------------------------------------------------------- traversal
@@ -250,21 +266,37 @@ const moveFocus = (stops, keyOf, node, step, list, reread) => {
       }
     } else {
       const prev = [...stops].reverse().find((s) => top(s) < y);
-      if (prev) prev.focus();
-      return Boolean(prev);
+      if (prev) {
+        prev.focus();
+        return true;
+      }
+      // Nothing above what is loaded: scroll, as at the first stop. Returning false
+      // here handed the swipe back to Backtalk instead.
     }
   } else if (stops[cur + step]) {
     stops[cur + step].focus();
     return true;
   }
-  // At the edge: scroll the list and look again.
-  const oldKeys = new Set(stops.map(keyOf));
+  // At the edge: scroll the list and look again. Old keys are counted, not just
+  // remembered: a second contact with a name already on screen is a new entry,
+  // and a set of keys skipped it, or called it the end of the list.
+  const oldCounts = new Map();
+  for (const s of stops) {
+    const k = keyOf(s);
+    oldCounts.set(k, (oldCounts.get(k) || 0) + 1);
+  }
   return later((async () => {
-    await (step > 0 ? list.scrollForward() : list.scrollBackward());
+    await attempt(() => (step > 0 ? list.scrollForward() : list.scrollBackward()));
     await sleep(350);
     const fresh = reread();
     const order = step > 0 ? fresh : [...fresh].reverse();
-    const target = order.find((s) => !oldKeys.has(keyOf(s)));
+    const target = order.find((s) => {
+      const k = keyOf(s);
+      const left = oldCounts.get(k) || 0;
+      if (left === 0) return true;
+      oldCounts.set(k, left - 1);
+      return false;
+    });
     if (target) target.focus();
     else backtalk.speak(step > 0 ? 'End of list' : 'Start of list');
   })());
@@ -308,9 +340,10 @@ const cycleCommand = (event, step) => {
   const node = focusedNode(event);
   const entry = node && entryOf(node);
   if (!entry) return false;
-  if (selKey !== entry.key) {
+  if (selKey !== entry.key || !selNode || !selNode.equals(entry.item)) {
     clearSelection();
     selKey = entry.key;
+    selNode = entry.item;
     selLabels = entry.kind === 'card' ? cardCycleLabels(entry.item) : CONTACT_CYCLE;
   }
   const label = cycle(step);
@@ -327,7 +360,9 @@ backtalk.onCommand('run_action', (event) => {
   const entry = node && entryOf(node);
   if (!entry) return false;
   let pick = 'Call';
-  if (selKey === entry.key && selIdx != null && selLabels) pick = selLabels[selIdx];
+  if (selKey === entry.key && selNode && selNode.equals(entry.item) && selIdx != null && selLabels) {
+    pick = selLabels[selIdx];
+  }
   clearSelection();
   later(entry.kind === 'card' ? runCardPick(entry.item, pick) : runContactPick(entry.item, pick));
   return undefined;
@@ -347,7 +382,7 @@ const openContacts = async () => {
   if (!drawer) {
     const btn = backtalk.screen.find({ contentDescription: 'Open navigation drawer' });
     if (!btn) return;
-    btn.click();
+    await press(btn); // the wait below says whether it opened
     drawer = await waitFor({ id: 'com.google.android.dialer:id/design_navigation_view' }, 2000);
     if (!drawer) {
       backtalk.speak('Menu did not open');
@@ -360,7 +395,7 @@ const openContacts = async () => {
     return;
   }
   const row = t.parent;
-  if (!(row && (await row.click()))) t.click();
+  if (!((row && (await press(row))) || (await press(t)))) backtalk.speak('Contacts did not open');
 };
 
 // Moving to another entry drops the pending pick, so it can never fire on the wrong entry.
@@ -371,9 +406,13 @@ backtalk.onFocus((item) => {
     clearSelection();
     return;
   }
+  const picked = selNode;
   setTimeout(() => {
+    // A newer pick was made while this waited; it is not this move's to drop.
+    if (selNode !== picked) return;
     try {
-      if (entryOf(item)?.key !== selKey) clearSelection();
+      const entry = entryOf(item);
+      if (!entry || !picked || !picked.equals(entry.item)) clearSelection();
     } catch (error) {
       clearSelection();
     }
@@ -393,7 +432,9 @@ backtalk.onCommand('switch_view', () => {
     if (!activity.includes('ContactLeafActivity')) return false;
     const up = backtalk.screen.find({ contentDescription: 'Navigate up' });
     if (!up) return false;
-    up.click();
+    later((async () => {
+      if (!(await press(up))) backtalk.speak('Action did not run');
+    })());
     return undefined;
   }
   return false;

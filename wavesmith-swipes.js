@@ -9,7 +9,7 @@
 export const manifest = {
   id: 'wavesmith-swipes',
   name: 'WaveSmith Swipes',
-  version: '1.0.1',
+  version: '1.0.2',
   author: 'Justin Harris',
   description: 'In WaveSmith, while audio plays and the waveform has focus, swipes rewind, fast-forward and zoom. Ported from SandFly',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -35,9 +35,16 @@ const transport = (event, label) => {
     backtalk.speak('Swipe action failed.');
     return undefined;
   }
-  node.perform(label)
-    .then((ok) => ok || backtalk.speak('Swipe action failed.'))
-    .catch(() => backtalk.speak('Swipe action failed.'));
+  // perform throws instead of returning its promise when the item, or the
+  // action it had when it was given to the command, is no longer there, so
+  // .catch alone would let that out as a script error with nothing said.
+  try {
+    node.perform(label)
+      .then((ok) => ok || backtalk.speak('Swipe action failed.'))
+      .catch(() => backtalk.speak('Swipe action failed.'));
+  } catch (error) {
+    backtalk.speak('Swipe action failed.');
+  }
   return undefined;
 };
 

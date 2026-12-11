@@ -8,7 +8,7 @@
 export const manifest = {
   id: 'google-messages-actions',
   name: 'Google Messages conversation actions',
-  version: '1.0.1',
+  version: '1.0.2',
   author: 'Surendra',
   description: 'Adds Pin, Mark as unread, Archive, Delete, Snooze, Block and Add contact to the Actions menu of each conversation in the Google Messages list. Ported from SandFly',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -64,10 +64,20 @@ const waitFor = async (queries, tries = 8) => {
   return null;
 };
 
+// A press gives false when Android did not do it, and throws instead of
+// returning its promise when the item is no longer available.
+const worked = async (press) => {
+  try {
+    return await press();
+  } catch (error) {
+    return false;
+  }
+};
+
 const perform = async (row, action) => {
   // Backtalk's Actions menu closes first.
   await sleep(400);
-  if (!(await row.longClick())) {
+  if (!(await worked(() => row.longClick()))) {
     backtalk.speak('Could not select the conversation');
     return;
   }
@@ -76,18 +86,15 @@ const perform = async (row, action) => {
     target = await waitFor(action.queries);
   } else {
     const more = await waitFor(MORE);
-    if (more) {
-      more.click();
+    if (more && (await worked(() => more.click()))) {
       target = await waitFor(action.queries);
     }
   }
-  if (target) {
-    target.click();
-    return;
-  }
-  backtalk.speak(`${action.title} is not available`);
+  if (target && (await worked(() => target.click()))) return;
+  backtalk.speak(target ? `${action.title} failed` : `${action.title} is not available`);
   // Leave selection mode so the list works normally again.
-  locate(DONE)?.click();
+  const done = locate(DONE);
+  if (done) await worked(() => done.click());
 };
 
 backtalk.onActions((item) => {

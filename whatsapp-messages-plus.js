@@ -8,7 +8,7 @@
 export const manifest = {
   id: 'whatsapp-messages-plus',
   name: 'WhatsApp messages (3.5)',
-  version: '3.5.1',
+  version: '3.5.2',
   author: 'Aaron Hewitt',
   description: 'Reads each message in a WhatsApp chat as one item: sender, content, the message it replies to, and time. Play, playback speed and the other buttons in a message are in its Actions menu. Ported from SandFly version 3.5; turn off the older WhatsApp messages script while this one is on',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -90,20 +90,22 @@ const isOutgoing = (r) => {
   return main != null && row.bounds.right - main.bounds.right < main.bounds.left - row.bounds.left;
 };
 
-// Whether the chat is a group, and the contact's name if not, kept for each chat.
-let chats = new Map();
+// Whether the chat is a group, and the contact's name if not, kept for the chat in front.
+// The list itself is kept and compared with equals: an item has no documented id of its own
+// to key a cache by, and a list Backtalk has since dropped simply doesn't compare equal.
+let chat = null;
 
 // In a chat with one person, the messages from them have no name and no picture.
 const contactName = (list) => {
   if (!list) return '';
-  let chat = chats.get(list.handle);
-  if (!chat) {
-    const isGroup = ['name_in_group_tv', 'group_profile_pic', 'group_profile_initials'].some((id) => list.find(id));
-    const title = isGroup ? null : backtalk.screen.find('conversation_contact_name');
-    chat = { name: title ? clean(title.text) : '' };
-    chats.set(list.handle, chat);
-  }
-  return chat.name;
+  if (chat && chat.list.equals(list)) return chat.name;
+  const isGroup = ['name_in_group_tv', 'group_profile_pic', 'group_profile_initials'].some((id) => list.find(id));
+  const title = isGroup ? null : backtalk.screen.find('conversation_contact_name');
+  const name = title ? clean(title.text) : '';
+  // No title yet is not an answer: the screen may still be building, so look again next time
+  // instead of leaving every message in the chat nameless.
+  if (isGroup || name) chat = { list, name };
+  return name;
 };
 
 // Splits "54 seconds, 09:11, played" into the body, the time and what follows the time.
@@ -306,17 +308,29 @@ const EXPAND_DELAY = 250;
 // Each focus is counted, so that a row read after focus moved on isn't said.
 let focusCount = 0;
 
+// onFocus already silenced Backtalk's own reading, so whatever goes wrong here, something
+// has to be said for the row.
+const say = (text, count) => {
+  if (text && count === focusCount) backtalk.speak(text, { interrupt: true });
+};
+
 // WhatsApp cuts a long message off in the screen's text, so open it and say the whole message.
-const expand = async (row, list, readMore, count) => {
-  readMore.click();
+const expand = async (row, list, readMore, count, fallback) => {
+  // A press that didn't work leaves the message cut off; say it as it is now, rather than
+  // wait a second for a change that isn't coming. There is no tap to fall back to.
+  if (!(await readMore.click())) {
+    say(describe(readRow(row, list)) || fallback, count);
+    return;
+  }
   let current = row;
   for (let i = 0; i < EXPAND_ATTEMPTS; i++) {
     await sleep(EXPAND_DELAY);
-    current = current.refresh() || current;
+    const fresh = current.refresh();
+    if (!fresh) break;
+    current = fresh;
     if (!current.find({ contentDescription: 'Read more' })) break;
   }
-  const text = describe(readRow(current, list));
-  if (text && count === focusCount) backtalk.speak(text, { interrupt: true });
+  say(describe(readRow(current, list)) || fallback, count);
 };
 
 let expandLong = backtalk.settings.get('expandLong') !== false;
@@ -325,20 +339,29 @@ backtalk.onSettingChange((key, value) => {
 });
 
 backtalk.onWindowChange(() => {
-  chats = new Map();
+  chat = null;
 });
 
 // Reads the focused row and says it, or what Backtalk would have said if it isn't a message.
 const sayRow = (item, fallback, count) => {
-  const list = listOf(item);
-  const r = list && readRow(item, list);
-  const readMore = r && expandLong && readMoreIn(r);
-  if (readMore) {
-    expand(item, list, readMore, count).catch((error) => console.error(String(error)));
-    return;
+  try {
+    const list = listOf(item);
+    const r = list && readRow(item, list);
+    const readMore = r && expandLong && readMoreIn(r);
+    if (readMore) {
+      expand(item, list, readMore, count, fallback).catch((error) => {
+        console.error(String(error));
+        say(fallback, count);
+      });
+      return;
+    }
+    say((r && describe(r)) || fallback, count);
+  } catch (error) {
+    // A row Backtalk no longer has throws on the first call. Backtalk's own reading was
+    // already silenced, so say that instead of nothing.
+    console.error(String(error));
+    say(fallback, count);
   }
-  const text = (r && describe(r)) || fallback;
-  if (count === focusCount && text) backtalk.speak(text, { interrupt: true });
 };
 
 backtalk.onFocus((item, text) => {
@@ -382,7 +405,21 @@ backtalk.onActions((item) => {
     const title = titleOf(button, downloading);
     if (title && !titles.has(title)) {
       titles.add(title);
-      actions.push({ title, run: () => button.click() });
+      actions.push({
+        title,
+        // The press can fail, and a button kept while the menu was open can be one Backtalk
+        // no longer has, which throws. Either way say so: there is no tap to fall back to,
+        // and silence reads as the button having worked.
+        run: async () => {
+          let worked = false;
+          try {
+            worked = await button.click();
+          } catch (error) {
+            console.error(String(error));
+          }
+          if (!worked) backtalk.speak(`${title} didn't work`);
+        },
+      });
     }
   }
   return actions;

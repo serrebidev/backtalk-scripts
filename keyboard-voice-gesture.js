@@ -13,7 +13,7 @@
 export const manifest = {
   id: 'keyboard-voice-gesture',
   name: 'Keyboard voice typing gesture',
-  version: '1.0.1',
+  version: '1.0.2',
   author: 'Surendra',
   description: 'While the keyboard is open, a two-finger double tap presses the keyboard voice typing key, to start and to stop voice typing. Otherwise the gesture does what it normally does, such as play or pause media, or answer or end a call. Ported from SandFly',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -112,9 +112,19 @@ backtalk.onCommand('voice', (event) => {
   // Keyboard not open: Backtalk does the normal gesture, such as media or calls.
   if (!found) return false;
   lastPress = now;
-  found.click().catch((error) => {
-    console.log(`click failed: ${error}`);
-    key = null;
-  });
+  // The gesture is taken either way, so a press Android did not do (false),
+  // or one that throws before returning its promise because the remembered
+  // key is no longer available, is said out loud and can be tried again at
+  // once instead of being swallowed by the second above.
+  const failed = (gone) => {
+    if (gone) key = null;
+    lastPress = 0;
+    backtalk.speak('Voice typing failed');
+  };
+  try {
+    found.click().then((ok) => ok || failed(false), () => failed(true));
+  } catch (error) {
+    failed(true);
+  }
   return undefined;
 });

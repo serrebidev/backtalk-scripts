@@ -13,7 +13,7 @@
 export const manifest = {
   id: 'ymusic-video-rows',
   name: 'YMusic: title and time',
-  version: '1.7.1',
+  version: '1.7.2',
   author: 'Алёшка',
   description: 'Videos, clips and live streams in YMusic lists read only their title and time. Channel, views and publish date move to the Actions menu, for videos, clips, streams, mixes and playlists. The More button is hidden in every list row and opens from the Actions menu. On entering the app and each time Subscriptions opens, focus goes to the New section. Ported from SandFly and translated to English',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -130,19 +130,36 @@ backtalk.onFocus((item, text) => {
 });
 
 // The More button is hidden from swiping by a rule, but is still on screen to press.
+// A search includes the item it starts from, so the row itself is passed over: a row that is
+// a button must not be taken for its own More button.
 const findMore = (it) => {
   if (!it) return null;
-  for (const label of MORE) {
-    const button = it.find({ className: 'Button', contentDescription: label });
+  const queries = [
+    ...MORE.map((label) => ({ className: 'Button', contentDescription: label })),
+    ...MORE.map((label) => ({ className: 'Button', text: label })),
+  ];
+  for (const query of queries) {
+    const button = it.findAll(query, 10).find((found) => !found.equals(it));
     if (button) return button;
   }
-  return it.find({ className: 'Button', text: 'Ещё' }) || it.find({ className: 'Button', text: 'More' });
+  return null;
 };
 
-const clickMore = (it) => {
-  const button = findMore(it) || it?.find({ className: 'Button' });
-  if (button) button.click();
-  else backtalk.speak('More button not found');
+const clickMore = async (it) => {
+  // Only the More button itself: any other button in the row plays the video or opens the
+  // channel, so a More button that has gone is said, not guessed at.
+  let worked = false;
+  try {
+    const button = findMore(it);
+    if (!button) {
+      backtalk.speak('More button not found');
+      return;
+    }
+    worked = await button.click();
+  } catch (error) {
+    console.error(String(error));
+  }
+  if (!worked) backtalk.speak("More button didn't work");
 };
 
 // Actions: the channel, the other details and the More button. Each appears when the row has it.
@@ -213,9 +230,13 @@ backtalk.onEvent((event) => {
   if (setting('focusNew', true) === false) return;
   const label = (event.text || event.contentDescription || '').toLowerCase();
   if (!label || label.length > 40 || !SUBSCRIPTIONS.some((w) => label.includes(w))) return;
+  // Counted like the other ways focus moves to New, so a screen change while this waits
+  // (another tab, leaving the list) leaves the work to the later call instead of this one
+  // pulling focus back seconds afterwards.
+  const mine = ++focusGen;
   later((async () => {
     const heading = await waitForNew(false, 5000);
-    if (heading && !focusIsOnHeading()) heading.focus();
+    if (heading && mine === focusGen && !focusIsOnHeading()) await heading.focus();
   })());
 });
 
@@ -225,10 +246,17 @@ backtalk.onEvent((event) => {
 let headingShown = false;
 let checkScheduled = false;
 backtalk.onContentChange(() => {
+  // With the setting off there is nothing to watch for: content changes come all the time
+  // while the app plays, and each check is several searches of the whole screen.
+  if (setting('focusNew', true) === false) {
+    headingShown = false;
+    return;
+  }
   if (checkScheduled) return;
   checkScheduled = true;
   setTimeout(() => {
     checkScheduled = false;
+    if (setting('focusNew', true) === false) return;
     const heading = findNew(true) || findNew(false);
     if (!heading) {
       headingShown = false;
@@ -241,9 +269,10 @@ backtalk.onContentChange(() => {
 });
 
 backtalk.onCommand('focus_new', () => {
+  // Asked for by hand, so it wins over a focus move still waiting.
+  focusGen++;
   later((async () => {
     const heading = await findNewHeading(3000);
-    if (heading) heading.focus();
-    else backtalk.speak('New section not found');
+    if (!heading || !(await heading.focus())) backtalk.speak('New section not found');
   })());
 });

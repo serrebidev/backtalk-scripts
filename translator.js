@@ -17,7 +17,7 @@
 export const manifest = {
   id: 'translator',
   name: 'Translator',
-  version: '2.2.1',
+  version: '2.2.2',
   author: 'Slonobass',
   description: 'Translates the text in focus into any language. From the Backtalk menu: favorite languages, or all languages with search, then the translation in a window or straight into the edit field. Text is sent to Google Translate. Ported from SandFly and translated to English',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -76,7 +76,9 @@ const takeChunk = (text) => {
   if (chars.length <= MAX_CHARS) return [text, ''];
   const head = chars.slice(0, MAX_CHARS).join('');
   const candidates = [head.lastIndexOf('\n\n') + 1, head.search(/[.!?]\s(?![\s\S]*[.!?]\s)/) + 1, head.search(/\s(?![\s\S]*\s)/)];
-  const pos = candidates.find((p) => p > 0);
+  // Only a separator well into the piece: one near the start would make a tiny piece and
+  // use up the request limit below on a text that should fit.
+  const pos = candidates.find((p) => p > MAX_CHARS / 2);
   return pos ? [head.slice(0, pos), text.slice(pos)] : [head, text.slice(head.length)];
 };
 
@@ -91,7 +93,11 @@ const translateChunk = async (text, code) => {
   if (!response.ok) throw new Error(`the translation service answered ${response.status}`);
   const data = await response.json();
   if (!Array.isArray(data?.[0])) throw new Error('the translation service gave nothing back');
-  return data[0].map((segment) => segment?.[0] || '').join('');
+  const translated = data[0].map((segment) => segment?.[0] || '').join('');
+  // An empty answer must not pass as a translation: it would clear the clipboard, and the
+  // edit field it came from.
+  if (!translated.trim()) throw new Error('the translation service gave nothing back');
+  return translated;
 };
 
 const translate = async (text, code) => {
@@ -102,6 +108,9 @@ const translate = async (text, code) => {
     parts.push(await translateChunk(chunk, code));
     rest = more;
   }
+  // Never hand back a part of the text as the whole translation: it would replace the
+  // original in the edit field and lose the rest.
+  if (rest !== '') throw new Error('the text is too long to translate in one go');
   return parts.join('\n');
 };
 
@@ -295,7 +304,15 @@ const getText = async () => {
 // the focus can have moved while the language was chosen, and if its text changed, it is left
 // alone so nothing typed meanwhile is lost.
 const replaceInField = async (field, original, translated) => {
-  const target = field.refresh();
+  let target;
+  try {
+    target = field.refresh();
+  } catch {
+    // Backtalk keeps only the last 500 items a script was given, and the language was chosen
+    // and the text translated meanwhile. A field it no longer has throws instead of giving
+    // null; the translation still goes in a window either way.
+    return 'the edit field is gone';
+  }
   if (!target || !target.editable) return 'the edit field is gone';
   if ((target.text || '').trim() !== original) return 'the text in the field changed';
   return (await target.setText(translated)) ? null : 'the field does not take text';

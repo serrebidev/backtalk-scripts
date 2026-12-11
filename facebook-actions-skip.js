@@ -18,7 +18,7 @@
 export const manifest = {
   id: 'facebook-actions-skip',
   name: 'Facebook Actions and Skip',
-  version: '1.6.1',
+  version: '1.6.2',
   author: 'Justin Harris',
   description: 'Swipe up or down on a post to cycle its actions, double-tap to run the selected one. Backtalk+J or a two-finger swipe right skips feed sections (stories, reels, People You May Know) to the next post. Ported from SandFly',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
@@ -34,6 +34,15 @@ export const manifest = {
 };
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+// A press can return false, or throw at once if the item is gone. Both are just failure.
+const attempt = async (fn) => {
+  try {
+    return await fn();
+  } catch (error) {
+    return false;
+  }
+};
+const press = (node) => attempt(() => node.click());
 const later = (promise) => promise.catch((error) => console.error(String(error)));
 const waitFor = async (query, timeout = 5000, interval = 250) => {
   const end = Date.now() + timeout;
@@ -135,17 +144,28 @@ const runMenuPick = async (post, label) => {
       removeLabel = d;
     }
   }
-  const closeMenu = () => byLabel.get('Close')?.click();
-  const learnFromRemove = () => postState.set(key, removeLabel === 'Remove Like reaction' ? 'like' : 'other');
+  const closeMenu = async () => {
+    const close = byLabel.get('Close');
+    if (close) await press(close);
+  };
+  // A post with no text has no key of its own, so its reaction is not remembered:
+  // an empty key would be shared by every such post.
+  const remember = (state) => {
+    if (key) postState.set(key, state);
+  };
+  const learnFromRemove = () => remember(removeLabel === 'Remove Like reaction' ? 'like' : 'other');
 
   if (label === 'Like') {
     if (byLabel.has('Like')) {
-      byLabel.get('Like').click();
-      postState.set(key, 'like');
-      backtalk.speak('Liked');
+      if (await press(byLabel.get('Like'))) {
+        remember('like');
+        backtalk.speak('Liked');
+      } else {
+        backtalk.speak('Action did not run');
+      }
     } else if (removeBtn) {
       learnFromRemove();
-      closeMenu();
+      await closeMenu();
       backtalk.speak('Already reacted');
     } else {
       backtalk.speak('Not in this menu');
@@ -154,12 +174,15 @@ const runMenuPick = async (post, label) => {
   }
   if (label === 'Remove Like reaction' || label === 'Remove reaction') {
     if (removeBtn) {
-      removeBtn.click();
-      postState.delete(key);
-      backtalk.speak('Reaction removed');
+      if (await press(removeBtn)) {
+        postState.delete(key);
+        backtalk.speak('Reaction removed');
+      } else {
+        backtalk.speak('Action did not run');
+      }
     } else if (byLabel.has('Like')) {
       postState.delete(key);
-      closeMenu();
+      await closeMenu();
       backtalk.speak('Not reacted');
     } else {
       backtalk.speak('Not in this menu');
@@ -168,10 +191,11 @@ const runMenuPick = async (post, label) => {
   }
   if (label === 'React' || label === 'Change reaction') {
     const b = byLabel.get('React') || byLabel.get('Change reaction');
-    if (b) {
-      b.click();
+    if (b && (await press(b))) {
       // The picker is open now; whatever is picked there is a reaction.
-      postState.set(key, 'other');
+      remember('other');
+    } else if (b) {
+      backtalk.speak('Action did not run');
     } else {
       backtalk.speak('Not in this menu');
     }
@@ -179,7 +203,7 @@ const runMenuPick = async (post, label) => {
   }
   const b = byLabel.get(label);
   if (b) {
-    b.click();
+    if (!(await press(b))) backtalk.speak('Action did not run');
   } else {
     // Left open on screen, so it can be picked by hand.
     backtalk.speak('Not in this menu');
@@ -187,19 +211,10 @@ const runMenuPick = async (post, label) => {
 };
 
 const runAction = async (node, label, id) => {
-  let ok = false;
-  try {
-    ok = await node.perform(label);
-  } catch (error) {
-    ok = false;
-  }
-  if (!ok && id != null) {
-    try {
-      ok = await node.perform(id);
-    } catch (error) {
-      ok = false;
-    }
-  }
+  // By number first: a label runs the first action with that label, which is the
+  // wrong one when an item has two actions with the same label.
+  let ok = id != null && (await attempt(() => node.perform(id)));
+  if (!ok) ok = await attempt(() => node.perform(label));
   if (!ok) backtalk.speak('Action did not run');
 };
 
@@ -284,7 +299,12 @@ const focusPostBelow = (kids, from) => {
 const scanPostBelow = (list, minTop) => {
   // Rows run top to bottom, so the first row with a post holds the topmost one. Focusing it at
   // once also keeps it within the last 500 items Backtalk remembers.
-  for (const row of list.children) {
+  // Rows are read again each time round: searching a few rows of 200 items can push
+  // rows read at the start past the last 500 items Backtalk remembers, and using
+  // one of those throws.
+  for (let i = 0; ; i++) {
+    const row = list.children[i];
+    if (!row) break;
     if (row.bounds && minTop != null && row.bounds.bottom < minTop - 4) continue;
     let best = null;
     for (const p of [row, ...row.findAll({}, 200)]) {
@@ -300,18 +320,21 @@ const scanPostBelow = (list, minTop) => {
   return false;
 };
 
-// After a scroll: land after a section still loaded, or on the first post whose top is on screen.
-const landAfterScroll = () => {
+// After a scroll: land after the section being escaped, while it is still loaded, or on the
+// first post whose top is on screen. The first section in the list is not enough: an earlier
+// section can still be loaded above, and landing after that one jumps backwards.
+const landAfterScroll = (section) => {
   const list = feedList();
   if (!list) return false;
   const kids = list.children;
-  const secIdx = kids.findIndex(isSection);
+  const secIdx = kids.findIndex((k) => k.equals(section));
   if (secIdx >= 0) {
     if (focusPostBelow(kids, secIdx + 1)) return true;
     return scanPostBelow(list, kids[secIdx].bounds?.bottom);
   }
   for (const k of kids) {
     if (k.bounds && (k.bounds.bottom <= 0 || k.bounds.top < 0)) continue;
+    if (isSection(k)) continue;
     const t = postTarget(k, 0);
     if (t) {
       t.focus();
@@ -325,29 +348,33 @@ const landAfterScroll = () => {
 // that row needs, a small step, and lays out the rows under it. Checked after every step, so
 // the first post under the section is the one landed on.
 const ACTION_SHOW_ON_SCREEN = 16908342;
-const scrollAndLand = async () => {
+const scrollAndLand = async (section) => {
   for (let i = 0; i < 4; i++) {
     const list = feedList();
     const kids = list ? list.children : [];
     const last = kids[kids.length - 1];
     if (!last) break;
-    if (!(await last.perform(ACTION_SHOW_ON_SCREEN).catch(() => false))) await list.scrollForward();
-    await sleep(350);
-    if (landAfterScroll()) return;
+    // attempt, not .catch: a gone item throws before any promise exists.
+    const scrolled =
+      (await attempt(() => last.perform(ACTION_SHOW_ON_SCREEN))) ||
+      (await attempt(() => list.scrollForward()));
+    if (scrolled) await sleep(350);
+    if (landAfterScroll(section)) return;
+    if (!scrolled) break;
   }
   backtalk.speak('No post below');
 };
 
 backtalk.onCommand('skip_section', (event) => {
   const node = event.node || backtalk.screen.focused();
-  if (!node) return undefined;
+  if (!node) return false;
   const list = feedList();
-  if (!list) return undefined;
+  if (!list) return false;
   const kids = list.children;
   const cur = kids.findIndex((k) => node.equals(k) || isInside(node, k));
-  if (cur < 0 || !isSection(kids[cur])) return undefined; // escape only
+  if (cur < 0 || !isSection(kids[cur])) return false; // escape only; otherwise the gesture is Backtalk's
   if (focusPostBelow(kids, cur + 1)) return undefined;
   if (scanPostBelow(list, kids[cur].bounds?.bottom)) return undefined;
-  later(scrollAndLand());
+  later(scrollAndLand(kids[cur]));
   return undefined;
 });
