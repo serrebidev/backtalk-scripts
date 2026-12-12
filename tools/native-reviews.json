@@ -1,0 +1,14 @@
+{
+  "whatsapp-messages.js": {
+    "decision": "blocked",
+    "native": "cd7b90c7e5a8645d80f61a80f09ddf2fa0d98c94",
+    "port_digest": "",
+    "sandfly": "a0cf6ee1bf8e2db8ece8562d9c057c6d234d8465"
+  },
+  "youtube-actions.js": {
+    "decision": "blocked",
+    "native": "d3a6b74b3137121367b67e119176d32eb23661d2",
+    "port_digest": "",
+    "sandfly": "f79d69ad3b8faa0818e53eeb387109e2200b428a"
+  }
+}
