@@ -1,32 +1,38 @@
 // WhatsApp messages, for Backtalk.
-// Port of Aaron Hewitt's SandFly script whatsapp-messages.lua 3.5
+// Port of Aaron Hewitt's SandFly script whatsapp-messages.lua 3.6
 // (https://github.com/aaron-gh/sandfly-scripts, Apache License 2.0). Backtalk's own
 // backtalk-scripts has an older version of this script, 1.1; this is the newer one, with polls,
-// voice and audio messages, documents, photos, link previews, reactions, edited messages, and
-// long messages expanded. Its id is different, so turn the older one off while this one is on.
+// voice and audio messages, documents, photos, link previews, reactions, edited messages,
+// long messages expanded, and the chats list. Its id is different, so turn the older one off while this one is on.
 
 export const manifest = {
   id: 'whatsapp-messages-plus',
-  name: 'WhatsApp messages (3.5)',
-  version: '3.5.2',
+  name: 'WhatsApp messages (3.6)',
+  version: '3.6.0',
   author: 'Aaron Hewitt',
-  description: 'Reads each message in a WhatsApp chat as one item: sender, content, the message it replies to, and time. Play, playback speed and the other buttons in a message are in its Actions menu. Ported from SandFly version 3.5; turn off the older WhatsApp messages script while this one is on',
+  description: 'Reads each message in a WhatsApp chat as one item: sender, content, the message it replies to, and time. Play, playback speed and the other buttons in a message are in its Actions menu. In the chats list, swiping skips each chat\'s photo, which opens the profile from the chat\'s Actions menu. Ported from SandFly version 3.6; turn off the older WhatsApp messages script while this one is on',
   homepage: 'https://github.com/serrebidev/backtalk-scripts',
-  minBuild: 395,
+  minBuild: 608,
   apps: [
     { package: 'com.whatsapp', activity: 'Conversation' },
+    { package: 'com.whatsapp', activity: 'HomeActivity' },
     { package: 'com.whatsapp.w4b', activity: 'Conversation' },
+    { package: 'com.whatsapp.w4b', activity: 'HomeActivity' },
   ],
   permissions: ['screen', 'actions', 'speech', 'input'],
   settings: [{ key: 'expandLong', type: 'switch', title: 'Expand long messages', default: true }],
   rules: [
-    { match: { parentId: 'list', className: 'ViewGroup' }, group: true },
+    { match: { parentId: 'list', className: 'ViewGroup' }, group: true, activity: 'Conversation' },
     // A double tap on a photo message opens the photo, not the row.
-    { id: 'conversation_row_image', activate: { id: 'image' } },
-    { match: { clickable: true, inside: { parentId: 'list', className: 'ViewGroup' } }, hide: 'all' },
-    { match: { className: 'SeekBar', inside: { parentId: 'list', className: 'ViewGroup' } }, hide: true, silence: true },
+    { id: 'conversation_row_image', activate: { id: 'image' }, activity: 'Conversation' },
+    { match: { clickable: true, inside: { parentId: 'list', className: 'ViewGroup' } }, hide: 'all', activity: 'Conversation' },
+    { match: { className: 'SeekBar', inside: { parentId: 'list', className: 'ViewGroup' } }, hide: true, silence: true, activity: 'Conversation' },
     // A voice message's time, which counts up each second while it plays.
-    { match: { id: 'description', inside: { parentId: 'list', className: 'ViewGroup' } }, silence: true },
+    { match: { id: 'description', inside: { parentId: 'list', className: 'ViewGroup' } }, silence: true, activity: 'Conversation' },
+    // The photo of each chat in the chats list and the Communities tab. It is in the chat's
+    // Actions menu instead.
+    { match: { id: 'contact_selector', parentId: 'contact_row_container' }, hide: 'all', activity: 'HomeActivity' },
+    { match: { id: 'contact_photo', parentId: 'contact_row_container' }, hide: true, activity: 'HomeActivity' },
   ],
 };
 
@@ -43,6 +49,7 @@ const MAX_NOTICES = 5;
 const LABEL_DEPTH = 3;
 const MAX_BUBBLE_ITEMS = 60;
 const MAX_BUBBLE_TEXTS = 6;
+const MAX_CHAT_ITEMS = 20;
 
 const join = (parts, separator) => parts.filter((p) => p).join(separator);
 const shortId = (item) => (item.id || '').split('/').pop();
@@ -51,8 +58,8 @@ const shortId = (item) => (item.id || '').split('/').pop();
 // have.
 const clean = (text) =>
   (text || '')
-    .replace(/[​-‏‪-‮⁦-⁩]/g, '')
-    .replace(/ /g, ' ')
+    .replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/\u202f/g, ' ')
     .trim()
     .replace(/^~\s*/, '')
     .trim();
@@ -394,7 +401,53 @@ const titleOf = (button, downloading) => {
   return /^https?:\/\//.test(label) ? 'Open link' : label;
 };
 
+// The label of an item's click action, where the app gave it one, such as "view profile".
+const ACTION_CLICK = 16;
+const clickLabel = (item) => {
+  if (!item) return '';
+  for (const action of item.actions || []) {
+    if (action.id === ACTION_CLICK && action.label && action.label !== 'click') return clean(action.label).replace(/^[a-z]/, (c) => c.toUpperCase());
+  }
+  return '';
+};
+
+// SandFly tries a tap when a click does not work, for an item that ignores click().
+const press = async (target) => {
+  let worked = false;
+  try {
+    worked = await target.click();
+  } catch (error) {
+    console.error(String(error));
+  }
+  if (!worked) {
+    try {
+      worked = await target.tap();
+    } catch (error) {
+      console.error(String(error));
+    }
+  }
+  return worked;
+};
+
+// A chat in the chats list, whose photo, hidden by the rules, opens the contact's or group's
+// profile. The action has the name WhatsApp gives the photo, in WhatsApp's language. A community's
+// photo can't be clicked itself; the frame around it can.
+const chatActions = (row) => {
+  let photo = null;
+  let frame = null;
+  for (const item of row.findAll({}, MAX_CHAT_ITEMS)) {
+    const id = shortId(item);
+    if ((id === 'contact_photo' || id === 'parent_stack_photo') && !photo) photo = item;
+    else if (id === 'contact_selector' && !frame) frame = item;
+  }
+  const target = photo && photo.clickable ? photo : frame;
+  if (!target) return undefined;
+  const title = clickLabel(target) || (photo && (clickLabel(photo) || clean(photo.contentDescription))) || 'View profile';
+  return [{ title, run: async () => { await press(target); } }];
+};
+
 backtalk.onActions((item) => {
+  if (shortId(item) === 'contact_row_container') return chatActions(item);
   if (!listOf(item)) return undefined;
   const buttons = item.findAll({ clickable: true }, MAX_BUTTONS);
   const downloading = buttons.some((b) => shortId(b) === 'control_btn' && !isImageButton(b));
@@ -408,16 +461,10 @@ backtalk.onActions((item) => {
       actions.push({
         title,
         // The press can fail, and a button kept while the menu was open can be one Backtalk
-        // no longer has, which throws. Either way say so: there is no tap to fall back to,
-        // and silence reads as the button having worked.
+        // no longer has, which throws. Try a tap after a failed click, as SandFly does; if
+        // neither works say so, since silence reads as the button having worked.
         run: async () => {
-          let worked = false;
-          try {
-            worked = await button.click();
-          } catch (error) {
-            console.error(String(error));
-          }
-          if (!worked) backtalk.speak(`${title} didn't work`);
+          if (!(await press(button))) backtalk.speak(`${title} didn't work`);
         },
       });
     }
