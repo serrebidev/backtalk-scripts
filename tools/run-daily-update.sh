@@ -45,7 +45,7 @@ if git diff --cached --quiet; then
   exit 0
 fi
 git -c user.name=serrebidev -c user.email=serrebi101@gmail.com commit -m 'chore: publish daily Backtalk script updates'
-git -c credential.helper= -c 'credential.helper=!/opt/homebrew/bin/gh auth git-credential' \
+git -c credential.helper= -c 'credential.helper=!gh auth git-credential' \
   push https://serrebidev@github.com/serrebidev/backtalk-scripts.git HEAD:refs/heads/main
 git rev-parse HEAD > "$pending"
 gh workflow run publish-daily.yml -R serrebidev/backtalk-scripts -f "commit=$(cat "$pending")"
